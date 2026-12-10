@@ -3,7 +3,7 @@
 本仓库用于收集各位开发者基于 **VNES&CP（VNES_CP）项目** 开发的游戏卡带（`.card` / `.extracard`）。
 
 > **什么是 VNES&CP 项目？**
-> [VNES_CP（Virtual NES & Cards Project）](https://github.com/GhostFox9102/VNES_CP) 是一个以"卡带"为核心的伪复古（neo-retro）虚拟主机项目：游戏被打包为单一卡带文件，即插即玩，同一张卡带可在桌面端运行器（VNESR_PC）与网页端播放器中无修改运行。项目包含卡带标准与运行时 **CardSDK**、桌面工作台 **VNESR_PC**、程序化世界生成编辑器 **HexGenEditor** 等。关于卡带格式（`manifest.json`、`.card`、`.extracard`、CID 白名单握手等）的完整规范，请参阅 [VNES_CP 项目仓库](https://github.com/GhostFox9102/VNES_CP)。
+> [VNES_CP（Virtual NES & Cards Project）](https://github.com/GhostFox9102/VNES_CP) 是一个以"卡带"为核心的伪复古（neo-retro）虚拟主机项目：游戏被打包为单一卡带文件，即插即玩，同一张卡带可在桌面端运行器（VNESR_PC）与网页端播放器（[VNESR_HTML](https://github.com/GhostFox9102/VNESR_HTML)）中无修改运行。项目包含卡带标准与运行时 **CardSDK**、桌面工作台 **VNESR_PC**、程序化世界生成编辑器 **HexGenEditor** 等。关于卡带格式（`manifest.json`、`.card`、`.extracard`、CID 白名单握手等）的完整规范，请参阅 [VNES_CP 项目仓库](https://github.com/GhostFox9102/VNES_CP)。
 
 ## 仓库结构
 
@@ -29,6 +29,24 @@ VNESRCards/
 | --- | --- | --- | --- | --- |
 | [霓虹避弹 (Neon Dodge)](Neondodge/output/neondodge.card) | 主卡带 `.card` | 2.1.0 | GhostFox9102 | CRT 扫描线滤镜 + 合成音频的弹幕躲避游戏 |
 | [异变飞弹扩展包](Neondodge/output/neondodge_dlc_missiles.extracard) | 扩展包 `.extracard` | 2.0.0 | GhostFox9102 | 为 Neon Dodge 添加弹跳、分裂飞弹 |
+
+## 在线试玩（VNESR_HTML）
+
+收录的卡带可以直接在纯网页端播放器 [VNESR_HTML](https://github.com/GhostFox9102/VNESR_HTML) 中游玩。它是"剥离了开发端的 HTML 版 VNESR 启动器"——去掉桌面工作台的开发/调试功能（MCP Server、HexGenEditor 等），只保留"插入卡带 → 开玩"的核心体验，纯静态托管、无需任何后端：
+
+- 自定义域名：<https://vnesr.ghostfoxdev.top>
+- Cloudflare Pages 镜像：<https://vnesr-html.pages.dev>
+- GitHub Pages 镜像（地址见 [VNESR_HTML 仓库](https://github.com/GhostFox9102/VNESR_HTML)说明）
+
+主要特性：
+
+- **拖拽即玩**：将 `.card` 卡带（可选附带 `.extracard` 扩展包）拖入窗口，或使用"插入卡带"文件选择器
+- **扩展包支持**：`.extracard` 通过覆盖式 VFS 合并进主卡带，支持多个扩展包
+- **完整 CardSDK 运行时**：WebGL2 渲染、芯片音乐合成器、Rapier2D 物理引擎、确定性随机数
+- **跨平台存档**：基于 IndexedDB（按卡带 `manifest.id` 隔离），与桌面端 VNESR_PC 兼容
+- **输入方式**：可视化键盘重绑定、即插即用手柄、移动端触屏虚拟 D-pad + AB 按钮
+
+也就是说，下载本仓库的 [`Neondodge/output/neondodge.card`](Neondodge/output/neondodge.card)（可选连同 [`neondodge_dlc_missiles.extracard`](Neondodge/output/neondodge_dlc_missiles.extracard)），拖进上面的网页即可开玩；同一张卡带在网页端与桌面端（VNESR_PC）均可无修改运行。
 
 ## 卡带打包方式
 
