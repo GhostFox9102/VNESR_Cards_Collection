@@ -16,8 +16,10 @@ VNESRCards/
     │   │   └── game.js                 # 游戏入口
     │   └── neondodge_dlc_missiles/     # DLC 扩展包源码
     │       ├── extra-manifest.json     # 扩展包元数据（作者：GhostFox9102）
-    │       └── assets/
-    │           └── dlc_missiles.json   # 扩展包资源
+    │       ├── assets/
+    │       │   └── dlc_missiles.json   # 扩展包配置资源
+    │       └── patch/
+    │           └── game_patch.js       # 扩展包补丁：经 Overlay VFS 接管游戏 hooks，实现全部 DLC 内容
     └── output/                         # 打包产物
         ├── neondodge.card              # 主卡带
         └── neondodge_dlc_missiles.extracard  # 扩展包
@@ -27,8 +29,8 @@ VNESRCards/
 
 | 卡带 | 类型 | 版本 | 作者 | 说明 |
 | --- | --- | --- | --- | --- |
-| [霓虹避弹 (Neon Dodge)](Neondodge/output/neondodge.card) | 主卡带 `.card` | 2.1.0 | GhostFox9102 | CRT 扫描线滤镜 + 合成音频的弹幕躲避游戏 |
-| [异变飞弹扩展包](Neondodge/output/neondodge_dlc_missiles.extracard) | 扩展包 `.extracard` | 2.0.0 | GhostFox9102 | 为 Neon Dodge 添加弹跳、分裂飞弹 |
+| [霓虹避弹 (Neon Dodge)](Neondodge/output/neondodge.card) | 主卡带 `.card` | 2.2.0 | GhostFox9102 | CRT 扫描线滤镜 + 合成音频的弹幕躲避游戏（正式版，已移除开发调试开关） |
+| [异变飞弹扩展包](Neondodge/output/neondodge_dlc_missiles.extracard) | 扩展包 `.extracard` | 2.5.0 | GhostFox9102 | 为 Neon Dodge 添加弹跳、分裂、炸弹、激光等异变弹种，DLC 专属 6-10 关，含隐藏彩蛋 |
 
 ## 在线试玩（VNESR_HTML）
 

@@ -129,8 +129,6 @@
   var unlockedStage = 1; // 1..10 持久化最高解锁关数
   var titleCursor = 0;   // 0: 开始闯关, 1: 选择关卡, 2: 无尽模式, 3: 档案图鉴
   var codexTab = 0;      // 0: 弹幕图鉴, 1: 道具图鉴
-  var devRevealCodex = false; // [DEV ONLY] 开发模式图鉴全显开关，正式发布前删除
-  var devUnlockAllStages = false; // [DEV ONLY] 开发模式自由选关开关，正式发布前删除
   var codexBullets = {};
   var codexItems = {};
   var cursorStage = 1;   // 选关界面光标 1..10
@@ -1370,7 +1368,6 @@
 
   function isStagePlayable(n) {
     if (n > BASE_STAGES && !dlcConfig) return false;
-    if (devUnlockAllStages) return true;
     return n <= unlockedStage;
   }
 
@@ -1426,7 +1423,7 @@
       state = 'STAGE_SELECT';
       CardSDK.audio.playSynth({ wave: 'triangle', freqStart: 520, durationSec: 0.06, volume: 0.28 });
     } else if (idx === 1) {
-      if (endlessUnlocked || devUnlockAllStages) {
+      if (endlessUnlocked) {
         endlessModCursor = 0;
         state = 'ENDLESS_MODS';
         CardSDK.audio.playSynth({ wave: 'triangle', freqStart: 540, durationSec: 0.06, volume: 0.28 });
@@ -1614,7 +1611,7 @@
   // ---------------------------------------------------------------------------
   // 6. 生命周期：onInit / onUpdate / onRender
   // ---------------------------------------------------------------------------
-  CardSDK.registerGame({
+  var baseHooks = {
     onInit: async function () {
       var savedScore = await CardSDK.storage.load('best_score');
       if (typeof savedScore === 'number') bestScore = savedScore;
@@ -1783,11 +1780,6 @@
           codexTab = codexTab === 0 ? 1 : 0;
           CardSDK.audio.playSynth({ wave: 'triangle', freqStart: 500, durationSec: 0.05, volume: 0.25 });
         }
-        if (CardSDK.input.isJustPressed('START')) {
-          devRevealCodex = !devRevealCodex;
-          CardSDK.audio.playSynth({ wave: 'square', freqStart: devRevealCodex ? 720 : 360, durationSec: 0.06, volume: 0.25 });
-          return;
-        }
         if (CardSDK.input.isJustPressed('B')) {
           state = 'TITLE';
           CardSDK.audio.playSynth({ wave: 'triangle', freqStart: 320, durationSec: 0.05, volume: 0.2 });
@@ -1796,11 +1788,6 @@
         if (ptr.isJustPressed) {
           if (pointInRect(ptr.x, ptr.y, 24, 18, 90, 28)) {
             state = 'TITLE';
-            return;
-          }
-          if (pointInRect(ptr.x, ptr.y, W - 126, 18, 102, 28)) {
-            devRevealCodex = !devRevealCodex;
-            CardSDK.audio.playSynth({ wave: 'square', freqStart: devRevealCodex ? 720 : 360, durationSec: 0.06, volume: 0.25 });
             return;
           }
           if (pointInRect(ptr.x, ptr.y, 160, 56, 150, 28)) {
@@ -1920,11 +1907,6 @@
           cursorStage = cursorStage <= 5 ? cursorStage + 5 : cursorStage - 5;
           CardSDK.audio.playSynth({ wave: 'triangle', freqStart: 460, durationSec: 0.04, volume: 0.2 });
         }
-        if (CardSDK.input.isJustPressed('X') || CardSDK.input.isJustPressed('Y')) {
-          devUnlockAllStages = !devUnlockAllStages;
-          CardSDK.audio.playSynth({ wave: 'square', freqStart: devUnlockAllStages ? 720 : 360, durationSec: 0.06, volume: 0.25 });
-          return;
-        }
         if (CardSDK.input.isJustPressed('B')) {
           state = 'TITLE';
           CardSDK.audio.playSynth({ wave: 'triangle', freqStart: 320, durationSec: 0.05, volume: 0.2 });
@@ -1937,11 +1919,6 @@
         if (ptr.isJustPressed) {
           if (pointInRect(ptr.x, ptr.y, 24, 18, 90, 28)) {
             state = 'TITLE';
-            return;
-          }
-          if (pointInRect(ptr.x, ptr.y, W - 126, 18, 102, 28)) {
-            devUnlockAllStages = !devUnlockAllStages;
-            CardSDK.audio.playSynth({ wave: 'square', freqStart: devUnlockAllStages ? 720 : 360, durationSec: 0.06, volume: 0.25 });
             return;
           }
           for (var n = 1; n <= maxVis; n++) {
@@ -2575,7 +2552,7 @@
           {
             y: 178,
             label: endlessUnlocked ? ('无尽模式 (最高第 ' + bestEndlessWave + ' 波)') : '无尽模式 (通关 10 关解锁)',
-            unlocked: endlessUnlocked || devUnlockAllStages,
+            unlocked: endlessUnlocked,
             accent: '#f472b6'
           },
           { y: 222, label: '档案图鉴 (弹幕 ' + bCnt + '/8 · 道具 ' + iCnt + '/' + ITEM_DEFS.length + ')', unlocked: true, accent: '#facc15' }
@@ -2619,11 +2596,7 @@
         });
 
         // [DEV ONLY] 右上角开发模式全显开关
-        CardSDK.gfx.fillRect(W - 126, 18, 102, 28, devRevealCodex ? '#065f46' : '#1e293b', 0.9);
-        CardSDK.gfx.strokeRect(W - 126, 18, 102, 28, devRevealCodex ? '#34d399' : '#475569', 1.5);
-        CardSDK.gfx.drawText(devRevealCodex ? 'DEV: 全显 ON' : 'DEV: 全显 OFF', W - 75, 32, {
-          size: 10, color: devRevealCodex ? '#ecfdf5' : '#94a3b8', align: 'center', baseline: 'middle'
-        });
+        // 已移除：开发调试开关（devRevealCodex）随 2.2.0 正式版移除，图鉴解锁以存档为准。
 
         var bCount = countUnlocked(codexBullets, BULLET_DEFS.length);
         var iCount = countUnlocked(codexItems, ITEM_DEFS.length);
@@ -2650,7 +2623,7 @@
           var cx = startX + col * stepX;
           var cy = 100 + row * 110;
           var ch = 98;
-          var isUnlocked = devRevealCodex || !!mapObj[String(entry.id)];
+          var isUnlocked = !!mapObj[String(entry.id)];
 
           CardSDK.gfx.fillRect(cx, cy, cw, ch, isUnlocked ? '#0f172a' : '#090d16', isUnlocked ? 0.9 : 0.7);
           CardSDK.gfx.strokeRect(cx, cy, cw, ch, isUnlocked ? entry.color : '#334155', isUnlocked ? 1.5 : 1);
@@ -2793,11 +2766,7 @@
         });
 
         // [DEV ONLY] 右上角开发模式自由选关开关
-        CardSDK.gfx.fillRect(W - 126, 18, 102, 28, devUnlockAllStages ? '#065f46' : '#1e293b', 0.9);
-        CardSDK.gfx.strokeRect(W - 126, 18, 102, 28, devUnlockAllStages ? '#34d399' : '#475569', 1.5);
-        CardSDK.gfx.drawText(devUnlockAllStages ? 'DEV: 全关 ON' : 'DEV: 全关 OFF', W - 75, 32, {
-          size: 10, color: devUnlockAllStages ? '#ecfdf5' : '#94a3b8', align: 'center', baseline: 'middle'
-        });
+        // 已移除：开发调试开关（devUnlockAllStages）随 2.2.0 正式版移除，选关以解锁进度为准。
         CardSDK.gfx.drawText('当前种子: ' + seedPhrase + ' (' + masterHex.slice(0, 10) + '...)', W / 2, 54, {
           size: 11, color: '#94a3b8', align: 'center', baseline: 'middle'
         });
@@ -3105,6 +3074,42 @@
         CardSDK.gfx.drawText('下局新种子: ' + seedPhrase, W / 2, H / 2 + 56, {
           size: 10, color: '#38bdf8', align: 'center', baseline: 'middle'
         });
+      }
+    }
+  };
+
+  var activeHooks = baseHooks;
+  CardSDK.registerGame({
+    onInit: async function () {
+      if (CardSDK.fs && CardSDK.fs.exists('patch/game_patch.js')) {
+        try {
+          var patchCode = await CardSDK.fs.readText('patch/game_patch.js');
+          if (patchCode && patchCode.trim()) {
+            var patchHooks = null;
+            var patchSDK = Object.create(CardSDK);
+            patchSDK.registerGame = function (h) { patchHooks = h; };
+            var fn = new Function('CardSDK', '"use strict";\n' + patchCode);
+            fn(patchSDK);
+            if (patchHooks) {
+              activeHooks = patchHooks;
+            }
+          }
+        } catch (err) {
+          console.error('[NeonDodge] Failed to load patch/game_patch.js:', err);
+        }
+      }
+      if (activeHooks && typeof activeHooks.onInit === 'function') {
+        return await activeHooks.onInit();
+      }
+    },
+    onUpdate: function (dt) {
+      if (activeHooks && typeof activeHooks.onUpdate === 'function') {
+        return activeHooks.onUpdate(dt);
+      }
+    },
+    onRender: function () {
+      if (activeHooks && typeof activeHooks.onRender === 'function') {
+        return activeHooks.onRender();
       }
     }
   });
