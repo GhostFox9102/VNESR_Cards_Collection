@@ -147,6 +147,31 @@
   var cheatSeqIndex = 0;
   var CHEAT_SEQ = ['UP', 'UP', 'DOWN', 'DOWN', 'LEFT', 'RIGHT', 'LEFT', 'RIGHT', 'B', 'A', 'B', 'A'];
   var goldenAgeActive = false;
+  var volumeLevel = 5; // 0..10, default 5 (current baseline ~8)
+  var volumeSliderOpen = false;
+  var volumeDragging = false;
+  function applyMasterVolume() {
+    var norm = Math.max(0, Math.min(1, volumeLevel / 10));
+    if (CardSDK.audio && typeof CardSDK.audio.setMasterVolume === 'function') {
+      CardSDK.audio.setMasterVolume(norm);
+    }
+  }
+  function setVolumeLevel(lvl, playTick) {
+    var next = Math.max(0, Math.min(10, Math.round(lvl)));
+    if (next !== volumeLevel) {
+      volumeLevel = next;
+      applyMasterVolume();
+      CardSDK.storage.save('volume_level', volumeLevel);
+      if (playTick && CardSDK.audio && typeof CardSDK.audio.playSynth === 'function') {
+        CardSDK.audio.playSynth({ wave: 'triangle', freqStart: 420 + volumeLevel * 45, durationSec: 0.04, volume: 0.22 });
+      }
+    }
+  }
+  var bgmTracks = { idle: null, build_up: null, loop: null, end_time: null };
+  var bgmMode = 'none';
+  var bgmLoopTimer = 0;
+  var bgmEndTimePlayed = false;
+  var BGM_LOOP_DURATION = (1792 / 24) / 120 * 60;
   var shieldDurability = 1;
   var rogueMaxShieldBonus = 0;
   var rogueShieldOverflowBonus = 0;
@@ -685,6 +710,60 @@
       if (mapObj[String(i)]) c++;
     }
     return c;
+  }
+
+  function setBgmMode(mode, loopFlag, vol) {
+    if (!CardSDK.audio || typeof CardSDK.audio.playChipBgm !== 'function') return;
+    var trk = bgmTracks[mode];
+    if (!trk) {
+      if (typeof CardSDK.audio.stopChipBgm === 'function') CardSDK.audio.stopChipBgm(0.15);
+      bgmMode = mode;
+      return;
+    }
+    CardSDK.audio.playChipBgm(trk, { volume: vol || 0.48, loop: !!loopFlag, fadeInSec: 0.02 });
+    bgmMode = mode;
+  }
+
+  function updateBgmState(dt) {
+    if (state !== 'GAMEOVER') {
+      bgmEndTimePlayed = false;
+    }
+    if (state === 'TITLE' || state === 'STAGE_SELECT' || state === 'ENDLESS_MODS' ||
+        state === 'WAITING_P2' || state === 'CODEX' || state === 'CHANGELOG') {
+      if (bgmMode !== 'idle') setBgmMode('idle', true, 0.50);
+      return;
+    }
+    if (state === 'GAMEOVER') {
+      if (!bgmEndTimePlayed) {
+        bgmEndTimePlayed = true;
+        setBgmMode('end_time', false, 0.54);
+      }
+      return;
+    }
+    // PLAYING / STAGE_CLEAR / ROGUELIKE_PICK / BASE_CLEAR / VICTORY
+    if (carnivalTimer > 0) {
+      if (bgmMode !== 'loop') {
+        bgmLoopTimer = 0;
+        setBgmMode('loop', false, 0.52);
+        return;
+      }
+    }
+    if (bgmMode === 'loop') {
+      bgmLoopTimer += dt;
+      if (bgmLoopTimer >= BGM_LOOP_DURATION) {
+        if (carnivalTimer > 0) {
+          bgmLoopTimer = 0;
+          setBgmMode('loop', false, 0.52);
+        } else {
+          bgmLoopTimer = 0;
+          setBgmMode('build_up', true, 0.48);
+        }
+      }
+      return;
+    }
+    if (bgmMode !== 'build_up') {
+      setBgmMode('build_up', true, 0.48);
+    }
   }
 
   function getScoreMult() {
@@ -1687,6 +1766,27 @@
 
       var savedItems = await CardSDK.storage.load('codex_items');
       if (savedItems && typeof savedItems === 'object') codexItems = savedItems;
+      var savedVol = await CardSDK.storage.load('volume_level');
+      if (typeof savedVol === 'number' && !isNaN(savedVol)) {
+        volumeLevel = Math.max(0, Math.min(10, Math.round(savedVol)));
+      }
+      applyMasterVolume();
+
+      if (CardSDK.audio && typeof CardSDK.audio.loadChipTrack === 'function') {
+        var bgmPaths = {
+          idle: 'assets/bgm/idle.json',
+          build_up: 'assets/bgm/build_up.json',
+          loop: 'assets/bgm/loop.json',
+          end_time: 'assets/bgm/end_time.json'
+        };
+        for (var bk in bgmPaths) {
+          if (CardSDK.fs && CardSDK.fs.exists(bgmPaths[bk])) {
+            try {
+              bgmTracks[bk] = await CardSDK.audio.loadChipTrack(bgmPaths[bk]);
+            } catch (eBgm) {}
+          }
+        }
+      }
 
       if (CardSDK.fs.exists('assets/dlc_missiles.json')) {
         dlcConfig = await CardSDK.fs.readJson('assets/dlc_missiles.json');
@@ -1766,6 +1866,8 @@
 
       if (remoteP2Input.ttl > 0) remoteP2Input.ttl = Math.max(0, remoteP2Input.ttl - dt);
 
+      updateBgmState(dt);
+
       // 局域网客机模式 (2P)：采集本机操作发往房主，画面由房主快照驱动
       if (isNetClient()) {
         netJoinPingTimer += dt;
@@ -1840,10 +1942,36 @@
           return;
         }
         if (CardSDK.input.isJustPressed('A') || CardSDK.input.isJustPressed('START')) {
+          volumeSliderOpen = false; volumeDragging = false;
           executeTitleChoice(titleCursor);
           return;
         }
+        if (volumeSliderOpen && volumeDragging) {
+          if (ptr.isDown) {
+            var dragLvl = Math.round(((ptr.x - 56) / 100) * 10);
+            setVolumeLevel(dragLvl, true);
+            return;
+          } else {
+            volumeDragging = false;
+          }
+        }
         if (ptr.isJustPressed) {
+          if (pointInRect(ptr.x, ptr.y, 14, 314, 28, 28)) {
+            volumeSliderOpen = !volumeSliderOpen;
+            volumeDragging = false;
+            CardSDK.audio.playSynth({ wave: 'triangle', freqStart: volumeSliderOpen ? 560 : 400, durationSec: 0.04, volume: 0.2 });
+            return;
+          }
+          if (volumeSliderOpen && pointInRect(ptr.x, ptr.y, 46, 315, 148, 26)) {
+            volumeDragging = true;
+            var clickLvl = Math.round(((ptr.x - 56) / 100) * 10);
+            setVolumeLevel(clickLvl, true);
+            return;
+          }
+          if (volumeSliderOpen) {
+            volumeSliderOpen = false;
+            volumeDragging = false;
+          }
           if (pointInRect(ptr.x, ptr.y, W - 122, 12, 110, 24)) {
             titleCursor = 3;
             executeTitleChoice(3);
@@ -2710,9 +2838,48 @@
         var footerTip = isNetClient()
           ? '已接入 VNESR 局域网房间 (2P 客机) · 等待房主开启「双人舞」'
           : (isNetHost() ? 'VNESR 局域网房主 (1P) · 在线人数: ' + netPeerCount : '闯关最佳: ' + formatDisplayScore(bestScore) + '  |  无尽最佳: ' + formatDisplayScore(bestEndlessScore) + '   |   B 键慢速微操');
-        CardSDK.gfx.drawText(footerTip, W / 2, 330, {
+        CardSDK.gfx.drawText(footerTip, W / 2, 346, {
           size: 11, color: isNetConnected() ? '#4ade80' : '#64748b', align: 'center', baseline: 'middle'
         });
+
+        // Bottom-left speaker button & expandable 10-level volume slider
+        var spkHover = pointInRect(ptrRender.x, ptrRender.y, 14, 314, 28, 28) || volumeSliderOpen;
+        CardSDK.gfx.fillRect(14, 314, 28, 28, '#0f172a', spkHover ? 0.95 : 0.8);
+        CardSDK.gfx.strokeRect(14, 314, 28, 28, spkHover ? '#38bdf8' : '#475569', spkHover ? 1.5 : 1);
+        // Speaker cone icon
+        var spkCol = volumeLevel === 0 ? '#ef4444' : (spkHover ? '#38bdf8' : '#e2e8f0');
+        CardSDK.gfx.fillRect(19, 325, 4, 6, spkCol, 1.0);
+        CardSDK.gfx.drawLine(23, 325, 27, 321, spkCol, 1.8);
+        CardSDK.gfx.drawLine(27, 321, 27, 335, spkCol, 1.8);
+        CardSDK.gfx.drawLine(27, 335, 23, 331, spkCol, 1.8);
+        if (volumeLevel === 0) {
+          CardSDK.gfx.drawLine(30, 324, 37, 332, '#ef4444', 1.8);
+          CardSDK.gfx.drawLine(37, 324, 30, 332, '#ef4444', 1.8);
+        } else {
+          if (volumeLevel >= 1) CardSDK.gfx.drawLine(31, 325, 31, 331, spkCol, 1.5);
+          if (volumeLevel >= 4) CardSDK.gfx.drawLine(34, 323, 34, 333, spkCol, 1.5);
+          if (volumeLevel >= 8) CardSDK.gfx.drawLine(37, 321, 37, 335, spkCol, 1.5);
+        }
+
+        if (volumeSliderOpen) {
+          CardSDK.gfx.fillRect(46, 315, 148, 26, '#0f172a', 0.96);
+          CardSDK.gfx.strokeRect(46, 315, 148, 26, '#38bdf8', 1.5);
+          // 10-step bar track (x: 56..156, 10px per step)
+          CardSDK.gfx.fillRect(56, 326, 100, 4, '#334155', 1.0);
+          if (volumeLevel > 0) {
+            CardSDK.gfx.fillRect(56, 326, volumeLevel * 10, 4, '#38bdf8', 1.0);
+          }
+          for (var vt = 0; vt <= 10; vt++) {
+            var tx = 56 + vt * 10;
+            CardSDK.gfx.drawLine(tx, 324, tx, 332, vt <= volumeLevel ? '#7dd3fc' : '#475569', 1);
+          }
+          var knobX = 56 + volumeLevel * 10;
+          CardSDK.gfx.fillCircle(knobX, 328, 5, '#f8fafc', 1.0);
+          CardSDK.gfx.strokeCircle(knobX, 328, 5, '#38bdf8', 1.5);
+          CardSDK.gfx.drawText(String(volumeLevel), 176, 328, {
+            size: 11, color: '#f8fafc', align: 'center', baseline: 'middle'
+          });
+        }
         return;
       }
 
