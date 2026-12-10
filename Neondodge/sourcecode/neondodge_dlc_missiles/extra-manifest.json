@@ -1,0 +1,18 @@
+{
+  "id": "com.vnescp.demo.neondodge.dlc.missiles",
+  "name": "霓虹避弹 - 异变飞弹扩展包",
+  "version": "2.0.0",
+  "author": "GhostFox9102",
+  "license": "MIT",
+  "sdkVersion": "1.0",
+  "targetCardId": "com.vnescp.demo.neondodge",
+  "priority": 10,
+  "type": "dlc",
+  "cid": "NEONDODGEDLC01",
+  "allowedCards": [
+    {
+      "cid": "NEONDODGE01",
+      "minVersion": "1.0.0"
+    }
+  ]
+}

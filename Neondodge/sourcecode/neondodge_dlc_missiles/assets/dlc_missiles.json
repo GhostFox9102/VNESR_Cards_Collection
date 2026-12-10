@@ -1,0 +1,23 @@
+{
+  "packName": "异变飞弹扩展包 v2.3",
+  "bounceChance": 0.32,
+  "bounceColor": "#22d3ee",
+  "maxBounces": 2,
+  "splitChance": 0.28,
+  "splitColor": "#ec4899",
+  "childColor": "#f9a8d4",
+  "splitCount": 4,
+  "childSpeed": 145,
+  "reflectiveWallsStartStage": 7,
+  "reflectiveWallColor": "#38bdf8",
+  "bombColor": "#f97316",
+  "bombBlastRadius": 44,
+  "laserColor": "#ef4444",
+  "laserWarnSec": 0.9,
+  "laserBeamSec": 0.42,
+  "laserHalfWidth": 10,
+  "coverMaxCells": 60,
+  "coverOverflowScore": 100,
+  "carnivalDurationSec": 10.0,
+  "carnivalRateMult": 1.5
+}
